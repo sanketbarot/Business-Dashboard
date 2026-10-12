@@ -1611,6 +1611,8 @@ const Dash = {
       }
 
       let totalIncome = 0, totalExpense = 0;
+      let runningNet = 0;
+
       for (let i = days - 1; i >= 0; i--) {
         const d = new Date(new Date().getTime() - i * 24 * 60 * 60 * 1000);
         const parts = getISTDateParts(d);
@@ -1621,9 +1623,11 @@ const Dash = {
         income.push(dayData.income);
         expense.push(dayData.expense);
 
-        // Daily Net = Day's Income minus Day's Expense (exact daily net, matching tooltip)
-        const dailyNet = dayData.income - dayData.expense;
-        net.push(dailyNet);
+        // Cumulative Net Cash Flow carried forward day-by-day:
+        // Day 1: 200 income - 100 expense = 100 Net Cash Flow
+        // Day 2: 2000 income - 0 expense = 2000 -> Running Net = 100 + 2000 = 2100 Net Cash Flow
+        runningNet += (dayData.income - dayData.expense);
+        net.push(runningNet);
 
         totalIncome += dayData.income;
         totalExpense += dayData.expense;
@@ -1631,7 +1635,7 @@ const Dash = {
 
       this.setText('lineIncomeTotal', inr(totalIncome));
       this.setText('lineExpenseTotal', inr(totalExpense));
-      this.setText('lineNetTotal', inr(totalIncome - totalExpense));
+      this.setText('lineNetTotal', inr(runningNet));
       const subtextEl = document.getElementById('lineChartSubtext');
       if (subtextEl) subtextEl.textContent = `Last ${days} days`;
 
@@ -4107,6 +4111,16 @@ function switchPayModePeriod(period) {
   }
 }
 
+window.deleteTxn = async function (id) {
+  let txns = getTxns().filter(x => String(x.id) !== String(id));
+  localStorage.setItem(APP.storageKey, JSON.stringify(txns));
+  if (typeof window !== 'undefined') window.currentTxns = txns;
+  if (typeof Dash !== 'undefined' && Dash.loadAll) Dash.loadAll();
+  if (typeof deleteTxnFromFirebase === 'function') {
+    await deleteTxnFromFirebase(id);
+  }
+};
+
 function switchPeriod(p, btn) {
   Dash.period = p;
   const tabs = document.querySelectorAll('.pb-tab');
@@ -4248,6 +4262,23 @@ async function saveTransaction(type) {
   };
 
   try {
+    // 1. Immediately update local transactions so dashboard updates automatically without delay
+    let local = getTxns();
+    if (editId) {
+      const idx = local.findIndex(x => String(x.id) === String(editId));
+      if (idx !== -1) local[idx] = entry;
+      else local.unshift(entry);
+    } else {
+      local.unshift(entry);
+    }
+    localStorage.setItem(APP.storageKey, JSON.stringify(local));
+    if (typeof window !== 'undefined') window.currentTxns = local;
+
+    // 2. Trigger instant dashboard & chart reload
+    if (typeof Dash !== 'undefined' && Dash.loadAll) {
+      Dash.loadAll();
+    }
+
     // Save to Firebase
     if (editId) {
       await updateTxnInFirebase(editId, entry);
