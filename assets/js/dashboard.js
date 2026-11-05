@@ -952,8 +952,8 @@ const Dash = {
           <button class="tx-view-btn" onclick="event.stopPropagation(); Dash.viewTxnDetails(decodeURIComponent('${safeId}'))" title="View Receipt & Details">
             <i data-lucide="eye" style="width:13px; height:13px;"></i>
           </button>
-          <button class="tx-repeat-btn" onclick="event.stopPropagation(); Dash.repeatTransaction(decodeURIComponent('${safeId}'))" title="Quick Repeat / Clone Transaction">
-            <i data-lucide="copy" style="width:12px; height:12px;"></i>
+          <button class="tx-edit-btn" onclick="event.stopPropagation(); Dash.editTransaction(decodeURIComponent('${safeId}'))" title="Edit Transaction">
+            <i data-lucide="edit-3" style="width:12px; height:12px;"></i>
           </button>
         </td>
       </tr>`;
@@ -966,6 +966,97 @@ const Dash = {
     document.querySelectorAll('.recent-filter-chip').forEach(c => c.classList.remove('active'));
     if (btn) btn.classList.add('active');
     this.loadRecent(this._recentAll || getTxns());
+  },
+
+  editTransaction: function (txnId) {
+    const all = getTxns();
+    const t = all.find(item => String(item.id) === String(txnId));
+    if (!t) return;
+    const isI = t.type === 'income';
+
+    if (isI) {
+      if (typeof openIncomeModal === 'function') openIncomeModal();
+      setTimeout(() => {
+        const amtInput = document.getElementById('iAmt');
+        const catInput = document.getElementById('iCat');
+        const modeInput = document.getElementById('iMode');
+        const fromInput = document.getElementById('iFrom');
+        const noteInput = document.getElementById('iNote');
+        const dateInput = document.getElementById('iDate');
+        const editIdInput = document.getElementById('iEditId');
+        const titleEl = document.getElementById('incomeTitle');
+        const avatarEl = document.querySelector('#incomeModal .modal-avatar');
+
+        if (editIdInput) editIdInput.value = t.id;
+        if (dateInput && t.date) dateInput.value = t.date;
+        if (amtInput) amtInput.value = t.amount || '';
+        if (fromInput) fromInput.value = t.from || '';
+        if (noteInput) noteInput.value = t.notes || '';
+
+        if (catInput && t.category) {
+          catInput.value = t.category;
+          if (typeof setQuickCategory === 'function') {
+            setQuickCategory('income', t.category);
+          }
+        }
+        if (modeInput && t.mode) {
+          modeInput.value = t.mode;
+          if (typeof setQuickMode === 'function') {
+            setQuickMode('income', t.mode);
+          }
+        }
+        if (typeof syncDatePills === 'function') syncDatePills('income');
+        if (typeof previewAmt === 'function') previewAmt('income');
+
+        if (titleEl) titleEl.textContent = 'Edit Income';
+        if (avatarEl) {
+          avatarEl.innerHTML = '<i data-lucide="edit-3" style="width:20px;height:20px;"></i>';
+          if (typeof lucide !== 'undefined') lucide.createIcons();
+        }
+        if (amtInput) amtInput.focus();
+      }, 80);
+    } else {
+      if (typeof openExpenseModal === 'function') openExpenseModal();
+      setTimeout(() => {
+        const amtInput = document.getElementById('eAmt');
+        const catInput = document.getElementById('eCat');
+        const modeInput = document.getElementById('eMode');
+        const vendorInput = document.getElementById('eVendor');
+        const noteInput = document.getElementById('eNote');
+        const dateInput = document.getElementById('eDate');
+        const editIdInput = document.getElementById('eEditId');
+        const titleEl = document.getElementById('expenseTitle');
+        const avatarEl = document.querySelector('#expenseModal .modal-avatar');
+
+        if (editIdInput) editIdInput.value = t.id;
+        if (dateInput && t.date) dateInput.value = t.date;
+        if (amtInput) amtInput.value = t.amount || '';
+        if (vendorInput) vendorInput.value = t.vendor || '';
+        if (noteInput) noteInput.value = t.notes || '';
+
+        if (catInput && t.category) {
+          catInput.value = t.category;
+          if (typeof setQuickCategory === 'function') {
+            setQuickCategory('expense', t.category);
+          }
+        }
+        if (modeInput && t.mode) {
+          modeInput.value = t.mode;
+          if (typeof setQuickMode === 'function') {
+            setQuickMode('expense', t.mode);
+          }
+        }
+        if (typeof syncDatePills === 'function') syncDatePills('expense');
+        if (typeof previewAmt === 'function') previewAmt('expense');
+
+        if (titleEl) titleEl.textContent = 'Edit Expense';
+        if (avatarEl) {
+          avatarEl.innerHTML = '<i data-lucide="edit-3" style="width:20px;height:20px;"></i>';
+          if (typeof lucide !== 'undefined') lucide.createIcons();
+        }
+        if (amtInput) amtInput.focus();
+      }, 80);
+    }
   },
 
   repeatTransaction: function (txnId) {
@@ -3982,6 +4073,14 @@ Please acknowledge this statement. Thank you!`;
       notesEl.textContent = t.notes ? `"${t.notes}"` : 'None recorded';
     }
 
+    const editBtn = document.getElementById('txnDetailEditBtn');
+    if (editBtn) {
+      editBtn.onclick = () => {
+        if (typeof closeModal === 'function') closeModal('txnDetailModal');
+        Dash.editTransaction(t.id);
+      };
+    }
+
     const delBtn = document.getElementById('txnDetailDeleteBtn');
     if (delBtn) {
       delBtn.onclick = () => {
@@ -5018,6 +5117,10 @@ function openVendorHistoryModal(vendorId) {
   if (history.length === 0) {
     timelineEl.innerHTML = `<div style="text-align:center; padding:20px; color:var(--text-muted); font-size:0.82rem;">No transaction history recorded yet for this supplier.</div>`;
   } else {
+    // Ensure every item has a unique id
+    history.forEach((h, idx) => {
+      if (!h.id) h.id = 'h_' + idx + '_' + (h.savedAt ? new Date(h.savedAt).getTime() : Date.now());
+    });
     const sorted = [...history].sort((a, b) => new Date(b.date || b.savedAt) - new Date(a.date || a.savedAt));
     timelineEl.innerHTML = sorted.map(item => {
       const isPurchase = item.type === 'purchase';
@@ -5027,17 +5130,31 @@ function openVendorHistoryModal(vendorId) {
         ? `<span style="font-size:0.75rem; font-weight:800; color:var(--expense);">+${inr(item.amount)} Bill</span>`
         : `<span style="font-size:0.75rem; font-weight:800; color:var(--income);">-${inr(item.amount)} Paid (${escapeHtml(item.mode || 'Cash')})</span>`;
 
+      const safeVndId = encodeURIComponent(v.id);
+      const safeItemId = encodeURIComponent(item.id);
+
       return `
         <div class="vendor-timeline-item">
           <div class="vendor-timeline-dot" style="background:${dotColor};"></div>
-          <div style="display:flex; justify-content:space-between; align-items:flex-start;">
-            <div>
-              <div style="font-size:0.84rem; font-weight:800; color:var(--text-head);">${title}</div>
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+            <div style="flex:1; min-width:0;">
+              <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+                <span style="font-size:0.84rem; font-weight:800; color:var(--text-head);">${title}</span>
+                <span class="v-mode-badge">${isPurchase ? 'Bill' : escapeHtml(item.mode || 'Cash')}</span>
+              </div>
               <div style="font-size:0.72rem; color:var(--text-light); margin-top:2px;">
                 📅 ${fmtDate(item.date)} ${item.notes ? '• ' + escapeHtml(item.notes) : ''}
               </div>
             </div>
-            <div>${badge}</div>
+            <div style="display:flex; align-items:center; gap:8px; flex-shrink:0;">
+              <div>${badge}</div>
+              <button class="v-hist-act-btn edit" onclick="openEditLedgerEntryModal(decodeURIComponent('${safeVndId}'), decodeURIComponent('${safeItemId}'))" title="Edit Entry (Payment Method, Amount, Date)">
+                <i data-lucide="edit-3" style="width:13px; height:13px;"></i>
+              </button>
+              <button class="v-hist-act-btn delete" onclick="deleteLedgerEntry(decodeURIComponent('${safeVndId}'), decodeURIComponent('${safeItemId}'))" title="Delete Entry">
+                <i data-lucide="trash-2" style="width:13px; height:13px;"></i>
+              </button>
+            </div>
           </div>
         </div>
       `;
@@ -5047,6 +5164,191 @@ function openVendorHistoryModal(vendorId) {
   openModal('vendorHistoryModal');
   if (typeof lucide !== 'undefined') lucide.createIcons();
 }
+
+function openEditLedgerEntryModal(vendorId, entryId) {
+  const vendors = getVendors();
+  const v = vendors.find(item => String(item.id) === String(vendorId));
+  if (!v || !Array.isArray(v.history)) return;
+
+  const item = v.history.find(h => String(h.id) === String(entryId));
+  if (!item) return;
+
+  const vIdInput = document.getElementById('ledEditVendorId');
+  const eIdInput = document.getElementById('ledEditEntryId');
+  const typeInput = document.getElementById('ledEditEntryType');
+  const amtInput = document.getElementById('ledEditAmount');
+  const dateInput = document.getElementById('ledEditDate');
+  const notesInput = document.getElementById('ledEditNotes');
+  const typeBadge = document.getElementById('ledEditTypeBadge');
+  const titleEl = document.getElementById('ledEditTitle');
+
+  if (vIdInput) vIdInput.value = vendorId;
+  if (eIdInput) eIdInput.value = entryId;
+  if (typeInput) typeInput.value = item.type;
+  if (amtInput) amtInput.value = item.amount || '';
+  if (dateInput) dateInput.value = item.date || today();
+  if (notesInput) notesInput.value = item.notes || '';
+
+  const isPurchase = item.type === 'purchase';
+  if (titleEl) {
+    titleEl.textContent = isPurchase ? `Edit Supply Bill — ${v.name}` : `Edit Payment — ${v.name}`;
+  }
+
+  if (typeBadge) {
+    typeBadge.innerHTML = isPurchase
+      ? `<span class="badge badge-out" style="font-size:0.75rem; padding:3px 9px; display:inline-flex; align-items:center; gap:5px;"><i data-lucide="package" style="width:12px;height:12px;"></i> Supply / Goods Bill</span>`
+      : `<span class="badge badge-in" style="font-size:0.75rem; padding:3px 9px; display:inline-flex; align-items:center; gap:5px;"><i data-lucide="coins" style="width:12px;height:12px;"></i> Payment to Supplier</span>`;
+  }
+
+  // Set Payment Mode
+  setLedgerEditMode(item.mode || 'Cash');
+
+  openModal('editLedgerEntryModal');
+  if (typeof lucide !== 'undefined') lucide.createIcons();
+  setTimeout(() => {
+    if (amtInput) amtInput.focus();
+  }, 80);
+}
+window.openEditLedgerEntryModal = openEditLedgerEntryModal;
+
+function setLedgerEditMode(mode, btnEl) {
+  const modeInput = document.getElementById('ledEditMode');
+  if (modeInput) modeInput.value = mode;
+
+  const pillsContainer = document.getElementById('ledEditModePills');
+  if (pillsContainer) {
+    pillsContainer.querySelectorAll('.mode-pill').forEach(p => {
+      p.classList.toggle('active', p.getAttribute('data-mode') === mode);
+    });
+  }
+}
+window.setLedgerEditMode = setLedgerEditMode;
+
+async function saveEditedLedgerEntry() {
+  const vId = document.getElementById('ledEditVendorId').value;
+  const eId = document.getElementById('ledEditEntryId').value;
+  const amtVal = parseFloat(document.getElementById('ledEditAmount').value);
+  const dateVal = document.getElementById('ledEditDate').value.trim();
+  const modeVal = document.getElementById('ledEditMode').value || 'Cash';
+  const notesVal = document.getElementById('ledEditNotes').value.trim();
+
+  if (!amtVal || amtVal <= 0 || isNaN(amtVal)) {
+    toast('Please enter a valid amount', 'error');
+    return;
+  }
+  if (!dateVal) {
+    toast('Please select a date', 'error');
+    return;
+  }
+
+  const vendors = getVendors().slice();
+  const idx = vendors.findIndex(v => String(v.id) === String(vId));
+  if (idx === -1) {
+    toast('Supplier not found', 'error');
+    return;
+  }
+
+  const vendor = { ...vendors[idx] };
+  const history = Array.isArray(vendor.history) ? [...vendor.history] : [];
+  const hIdx = history.findIndex(h => String(h.id) === String(eId));
+  if (hIdx === -1) {
+    toast('Ledger entry not found', 'error');
+    return;
+  }
+
+  const oldEntry = history[hIdx];
+
+  // Update entry
+  history[hIdx] = {
+    ...oldEntry,
+    amount: amtVal,
+    date: dateVal,
+    mode: modeVal,
+    notes: notesVal,
+    updatedAt: new Date().toISOString()
+  };
+
+  vendor.history = history;
+
+  // Recalculate totals
+  let totalBilled = 0;
+  let totalPaid = 0;
+  history.forEach(h => {
+    const a = parseFloat(h.amount) || 0;
+    if (h.type === 'purchase') totalBilled += a;
+    else if (h.type === 'payment') totalPaid += a;
+  });
+
+  vendor.totalAmount = totalBilled;
+  vendor.paidAmount = totalPaid;
+  vendor.pendingAmount = Math.max(0, totalBilled - totalPaid);
+  vendor.status = vendor.pendingAmount <= 0 ? 'settled' : (vendor.paidAmount > 0 ? 'partial' : 'pending');
+  vendor.updatedAt = new Date().toISOString();
+
+  // Save to Firebase & local storage
+  await saveVendorToFirebase(vendor);
+
+  closeModal('editLedgerEntryModal');
+
+  // Immediately refresh the Ledger History modal
+  openVendorHistoryModal(vId);
+
+  // Trigger UI reloads
+  if (typeof Dash !== 'undefined') {
+    if (Dash.loadVendors) Dash.loadVendors();
+    if (Dash.loadAll) Dash.loadAll();
+  }
+
+  toast(`Ledger entry updated to ${inr(amtVal)} (${modeVal}) ✅`, 'success');
+}
+window.saveEditedLedgerEntry = saveEditedLedgerEntry;
+
+async function deleteLedgerEntry(vendorId, entryId) {
+  const vendors = getVendors();
+  const v = vendors.find(x => String(x.id) === String(vendorId));
+  if (!v || !Array.isArray(v.history)) return;
+
+  const item = v.history.find(h => String(h.id) === String(entryId));
+  if (!item) return;
+
+  const isPurchase = item.type === 'purchase';
+  const label = isPurchase ? 'Supply Bill' : 'Payment';
+
+  if (!confirm(`Are you sure you want to delete this ${label} of ${inr(item.amount)}?\nDate: ${fmtDate(item.date)}\nSupplier: ${v.name}`)) {
+    return;
+  }
+
+  const vendor = { ...v };
+  vendor.history = vendor.history.filter(h => String(h.id) !== String(entryId));
+
+  // Recalculate totals
+  let totalBilled = 0;
+  let totalPaid = 0;
+  vendor.history.forEach(h => {
+    const a = parseFloat(h.amount) || 0;
+    if (h.type === 'purchase') totalBilled += a;
+    else if (h.type === 'payment') totalPaid += a;
+  });
+
+  vendor.totalAmount = totalBilled;
+  vendor.paidAmount = totalPaid;
+  vendor.pendingAmount = Math.max(0, totalBilled - totalPaid);
+  vendor.status = vendor.pendingAmount <= 0 ? 'settled' : (vendor.paidAmount > 0 ? 'partial' : 'pending');
+  vendor.updatedAt = new Date().toISOString();
+
+  await saveVendorToFirebase(vendor);
+
+  // Refresh modals
+  openVendorHistoryModal(vendorId);
+
+  if (typeof Dash !== 'undefined') {
+    if (Dash.loadVendors) Dash.loadVendors();
+    if (Dash.loadAll) Dash.loadAll();
+  }
+
+  toast(`Deleted ledger ${label} entry 🗑️`, 'info');
+}
+window.deleteLedgerEntry = deleteLedgerEntry;
 
 function updateCustomSelectVisual(selectEl) {
   if (!selectEl) return;
@@ -5215,6 +5517,10 @@ window.openDashCustomizerModal = function () {
 
 window.openTxnDetailModal = function (txnId) {
   if (typeof Dash !== 'undefined' && Dash.viewTxnDetails) Dash.viewTxnDetails(txnId);
+};
+
+window.editTransaction = function (txnId) {
+  if (typeof Dash !== 'undefined' && Dash.editTransaction) Dash.editTransaction(txnId);
 };
 
 if (document.readyState === 'loading') {

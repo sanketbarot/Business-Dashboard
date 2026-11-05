@@ -5706,6 +5706,50 @@ canvas:hover {
   border: 2px solid var(--bg-card);
 }
 
+.v-hist-act-btn {
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  width: 27px;
+  height: 27px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-muted);
+  cursor: pointer;
+  transition: all 0.16s ease;
+  padding: 0;
+  flex-shrink: 0;
+}
+
+.v-hist-act-btn:hover {
+  transform: scale(1.08);
+}
+
+.v-hist-act-btn.edit:hover {
+  background: rgba(99, 102, 241, 0.1);
+  color: var(--brand);
+  border-color: var(--brand);
+}
+
+.v-hist-act-btn.delete:hover {
+  background: rgba(244, 63, 94, 0.1);
+  color: var(--expense);
+  border-color: var(--expense);
+}
+
+.v-mode-badge {
+  font-size: 0.65rem;
+  font-weight: 700;
+  padding: 1px 6px;
+  border-radius: 99px;
+  background: rgba(99, 102, 241, 0.08);
+  color: var(--brand);
+  border: 1px solid rgba(99, 102, 241, 0.2);
+  display: inline-flex;
+  align-items: center;
+}
+
 /* ==========================================================================
    LIQUID GLASS THEME STYLES FOR DASHBOARD (REFERENCE IMAGE AESTHETIC)
    ========================================================================== */
@@ -7780,7 +7824,8 @@ body[data-density="compact"] .co-card {
   box-shadow: 0 2px 8px rgba(99, 102, 241, 0.25);
 }
 
-.tx-repeat-btn {
+.tx-repeat-btn,
+.tx-edit-btn {
   background: transparent;
   border: 1px solid var(--border);
   border-radius: 7px;
@@ -7794,7 +7839,8 @@ body[data-density="compact"] .co-card {
   transition: all 0.18s ease;
 }
 
-.tx-repeat-btn:hover {
+.tx-repeat-btn:hover,
+.tx-edit-btn:hover {
   background: rgba(99, 102, 241, 0.1);
   color: var(--brand);
   border-color: var(--brand);
@@ -8437,4 +8483,4 @@ select#iMode, select#eMode,
 }
 
 
-
+

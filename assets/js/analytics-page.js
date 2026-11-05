@@ -2398,10 +2398,44 @@ function resetForm(type) {
     setVal('iFrom', '');
     const p = document.getElementById('iPreview');
     if (p) p.style.display = 'none';
+    const v = document.getElementById('iPreviewVal');
+    if (v) v.textContent = '₹ 0.00';
+    const w = document.getElementById('iPreviewWords');
+    if (w) w.textContent = 'Zero Rupees';
   } else {
     setVal('eVendor', '');
     const p = document.getElementById('ePreview');
     if (p) p.style.display = 'none';
+    const v = document.getElementById('ePreviewVal');
+    if (v) v.textContent = '₹ 0.00';
+    const w = document.getElementById('ePreviewWords');
+    if (w) w.textContent = 'Zero Rupees';
+  }
+
+  const modalEl = document.getElementById(isI ? 'incomeModal' : 'expenseModal');
+  if (modalEl) {
+    modalEl.querySelectorAll('.qcat-chip').forEach(c => c.classList.remove('active'));
+    modalEl.querySelectorAll('.mode-pill').forEach(p => {
+      p.classList.toggle('active', p.getAttribute('data-mode') === 'Cash');
+    });
+    const todayPill = modalEl.querySelector('.qdate-pill:first-child');
+    if (todayPill) {
+      modalEl.querySelectorAll('.qdate-pill').forEach(p => p.classList.remove('active'));
+      todayPill.classList.add('active');
+    }
+  }
+
+  const titleId = isI ? 'incomeTitle' : 'expenseTitle';
+  const title = document.getElementById(titleId);
+  if (title) {
+    title.textContent = isI ? 'Add Income' : 'Add Expense';
+  }
+  const avatar = document.querySelector(isI ? '#incomeModal .modal-avatar' : '#expenseModal .modal-avatar');
+  if (avatar) {
+    avatar.innerHTML = isI 
+      ? '<i data-lucide="plus-circle" style="width:20px;height:20px;"></i>' 
+      : '<i data-lucide="minus-circle" style="width:20px;height:20px;"></i>';
+    if (typeof lucide !== 'undefined') lucide.createIcons();
   }
 }
 
@@ -2409,15 +2443,44 @@ function openIncomeModal() {
   resetForm('income');
   const d = document.getElementById('iDate');
   if (d) d.value = today();
+  if (typeof setQuickDate === 'function') setQuickDate('income', 'today');
+  if (typeof setQuickMode === 'function') setQuickMode('income', 'Cash');
   openModal('incomeModal');
+  setTimeout(() => {
+    const amtEl = document.getElementById('iAmt');
+    if (amtEl) amtEl.focus();
+    if (typeof lucide !== 'undefined') lucide.createIcons();
+  }, 80);
 }
 
 function openExpenseModal() {
   resetForm('expense');
   const d = document.getElementById('eDate');
   if (d) d.value = today();
+  if (typeof setQuickDate === 'function') setQuickDate('expense', 'today');
+  if (typeof setQuickMode === 'function') setQuickMode('expense', 'Cash');
   openModal('expenseModal');
+  setTimeout(() => {
+    const amtEl = document.getElementById('eAmt');
+    if (amtEl) amtEl.focus();
+    if (typeof lucide !== 'undefined') lucide.createIcons();
+  }, 80);
 }
+
+// Ctrl + Enter shortcut
+document.addEventListener('keydown', function (e) {
+  if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+    const inc = document.getElementById('incomeModal');
+    const exp = document.getElementById('expenseModal');
+    if (inc && inc.classList.contains('open')) {
+      e.preventDefault();
+      saveTransaction('income');
+    } else if (exp && exp.classList.contains('open')) {
+      e.preventDefault();
+      saveTransaction('expense');
+    }
+  }
+});
 
 if (document.readyState === 'loading') {
   document.addEventListener('DOMContentLoaded', () => AnalyticsPage.init());

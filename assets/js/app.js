@@ -1858,6 +1858,182 @@ function switchModalType(targetType) {
 }
 window.switchModalType = switchModalType;
 
+// ============================================
+// GLOBAL FALLBACK TRANSACTION MODAL HANDLERS
+// ============================================
+function globalResetForm(type) {
+  const isI = type === 'income';
+  const setVal = (id, val) => {
+    const el = document.getElementById(id);
+    if (el) el.value = val;
+  };
+  setVal(isI ? 'iDate' : 'eDate', (typeof today === 'function') ? today() : new Date().toISOString().split('T')[0]);
+  setVal(isI ? 'iCat' : 'eCat', '');
+  setVal(isI ? 'iAmt' : 'eAmt', '');
+  setVal(isI ? 'iMode' : 'eMode', 'Cash');
+  setVal(isI ? 'iNote' : 'eNote', '');
+  setVal(isI ? 'iEditId' : 'eEditId', '');
+  if (isI) {
+    setVal('iFrom', '');
+    const p = document.getElementById('iPreview');
+    if (p) p.style.display = 'none';
+    const v = document.getElementById('iPreviewVal');
+    if (v) v.textContent = '₹ 0.00';
+    const w = document.getElementById('iPreviewWords');
+    if (w) w.textContent = 'Zero Rupees';
+  } else {
+    setVal('eVendor', '');
+    const p = document.getElementById('ePreview');
+    if (p) p.style.display = 'none';
+    const v = document.getElementById('ePreviewVal');
+    if (v) v.textContent = '₹ 0.00';
+    const w = document.getElementById('ePreviewWords');
+    if (w) w.textContent = 'Zero Rupees';
+  }
+
+  const modalEl = document.getElementById(isI ? 'incomeModal' : 'expenseModal');
+  if (modalEl) {
+    modalEl.querySelectorAll('.qcat-chip').forEach(c => c.classList.remove('active'));
+    modalEl.querySelectorAll('.mode-pill').forEach(p => {
+      p.classList.toggle('active', p.getAttribute('data-mode') === 'Cash');
+    });
+    const todayPill = modalEl.querySelector('.qdate-pill:first-child');
+    if (todayPill) {
+      modalEl.querySelectorAll('.qdate-pill').forEach(p => p.classList.remove('active'));
+      todayPill.classList.add('active');
+    }
+  }
+
+  const titleId = isI ? 'incomeTitle' : 'expenseTitle';
+  const title = document.getElementById(titleId);
+  if (title) {
+    title.textContent = isI ? 'Add Income' : 'Add Expense';
+  }
+  const avatar = document.querySelector(isI ? '#incomeModal .modal-avatar' : '#expenseModal .modal-avatar');
+  if (avatar) {
+    avatar.innerHTML = isI 
+      ? '<i data-lucide="plus-circle" style="width:20px;height:20px;"></i>' 
+      : '<i data-lucide="minus-circle" style="width:20px;height:20px;"></i>';
+    if (typeof lucide !== 'undefined') lucide.createIcons();
+  }
+}
+if (typeof window.resetForm !== 'function') {
+  window.resetForm = globalResetForm;
+}
+
+if (typeof window.openIncomeModal !== 'function') {
+  window.openIncomeModal = function() {
+    if (typeof resetForm === 'function') resetForm('income');
+    else globalResetForm('income');
+    const d = document.getElementById('iDate');
+    if (d) d.value = (typeof today === 'function') ? today() : new Date().toISOString().split('T')[0];
+    if (typeof setQuickDate === 'function') setQuickDate('income', 'today');
+    if (typeof setQuickMode === 'function') setQuickMode('income', 'Cash');
+    openModal('incomeModal');
+    setTimeout(() => {
+      const amtEl = document.getElementById('iAmt');
+      if (amtEl) amtEl.focus();
+      if (typeof lucide !== 'undefined') lucide.createIcons();
+    }, 80);
+  };
+}
+
+if (typeof window.openExpenseModal !== 'function') {
+  window.openExpenseModal = function() {
+    if (typeof resetForm === 'function') resetForm('expense');
+    else globalResetForm('expense');
+    const d = document.getElementById('eDate');
+    if (d) d.value = (typeof today === 'function') ? today() : new Date().toISOString().split('T')[0];
+    if (typeof setQuickDate === 'function') setQuickDate('expense', 'today');
+    if (typeof setQuickMode === 'function') setQuickMode('expense', 'Cash');
+    openModal('expenseModal');
+    setTimeout(() => {
+      const amtEl = document.getElementById('eAmt');
+      if (amtEl) amtEl.focus();
+      if (typeof lucide !== 'undefined') lucide.createIcons();
+    }, 80);
+  };
+}
+
+if (typeof window.saveTransaction !== 'function') {
+  window.saveTransaction = async function(type) {
+    const isI = type === 'income';
+    const dateEl = document.getElementById(isI ? 'iDate' : 'eDate');
+    const catEl = document.getElementById(isI ? 'iCat' : 'eCat');
+    const amtEl = document.getElementById(isI ? 'iAmt' : 'eAmt');
+    const modeEl = document.getElementById(isI ? 'iMode' : 'eMode');
+    const fromEl = document.getElementById('iFrom');
+    const vendorEl = document.getElementById('eVendor');
+    const noteEl = document.getElementById(isI ? 'iNote' : 'eNote');
+    const editIdEl = document.getElementById(isI ? 'iEditId' : 'eEditId');
+
+    const date = dateEl ? dateEl.value.trim() : '';
+    const cat = catEl ? catEl.value.trim() : '';
+    const amt = amtEl ? amtEl.value.trim() : '';
+    const mode = modeEl ? modeEl.value || 'Cash' : 'Cash';
+    const from = (isI && fromEl) ? fromEl.value.trim() : '';
+    const vendor = (!isI && vendorEl) ? vendorEl.value.trim() : '';
+    const notes = noteEl ? noteEl.value.trim() : '';
+    const editId = editIdEl ? editIdEl.value.trim() : '';
+
+    if (!date) { toast('Please select a date', 'error'); return; }
+    if (!cat) { toast('Please select a category', 'error'); return; }
+    const amount = parseFloat(amt);
+    if (!amount || amount <= 0 || isNaN(amount)) {
+      toast('Please enter a valid amount', 'error');
+      return;
+    }
+
+    const entry = {
+      id: editId || (typeof uid === 'function' ? uid() : 'id_' + Date.now()),
+      type, date, category: cat, amount, mode, from, vendor, notes,
+      savedAt: new Date().toISOString()
+    };
+
+    if (editId) {
+      if (typeof updateTxnInFirebase === 'function') {
+        await updateTxnInFirebase(editId, entry);
+      } else {
+        let txns = (typeof getTxns === 'function') ? getTxns() : [];
+        const idx = txns.findIndex(x => x.id === editId);
+        if (idx !== -1) txns[idx] = entry;
+        if (typeof saveTxns === 'function') saveTxns(txns);
+      }
+    } else {
+      if (typeof saveTxnToFirebase === 'function') {
+        await saveTxnToFirebase(entry);
+      } else {
+        let txns = (typeof getTxns === 'function') ? getTxns() : [];
+        txns.unshift(entry);
+        if (typeof saveTxns === 'function') saveTxns(txns);
+      }
+    }
+
+    closeModal(isI ? 'incomeModal' : 'expenseModal');
+    if (typeof resetForm === 'function') resetForm(type);
+    else globalResetForm(type);
+    const action = editId ? 'Updated' : 'Added';
+    toast(action + ' ' + type + ' of ' + (typeof inr === 'function' ? inr(amount) : '₹' + amount) + ' ✅', 'success');
+  };
+}
+
+// Global Ctrl + Enter listener fallback
+document.addEventListener('keydown', function(e) {
+  if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+    const inc = document.getElementById('incomeModal');
+    const exp = document.getElementById('expenseModal');
+    if (inc && inc.classList.contains('open')) {
+      e.preventDefault();
+      if (typeof saveTxn === 'function') saveTxn('income');
+      else if (typeof saveTransaction === 'function') saveTransaction('income');
+    } else if (exp && exp.classList.contains('open')) {
+      e.preventDefault();
+      if (typeof saveTxn === 'function') saveTxn('expense');
+      else if (typeof saveTransaction === 'function') saveTransaction('expense');
+    }
+  }
+});
+
 function updateHeaderDateTime() {
   const now = new Date();
   const dateStr = now.toLocaleDateString('en-IN', {
