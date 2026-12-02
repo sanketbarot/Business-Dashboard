@@ -520,9 +520,9 @@
                 <div class="be-stat-sub" id="beDailyTargetSub">Based on monthly overhead</div>
               </div>
               <div class="be-stat-card">
-                <div class="be-stat-lbl">BREAK-EVEN TARGET BILLS</div>
-                <div class="be-stat-val" id="beDailyTargetOrders" style="color:var(--brand);">0 Bills</div>
-                <div class="be-stat-sub" id="beDailyOrdersSub">At current average ticket</div>
+                <div class="be-stat-lbl">TODAY'S ADJUSTED TARGET</div>
+                <div class="be-stat-val" id="beDailyTargetOrders" style="color:var(--brand);">₹ 0</div>
+                <div class="be-stat-sub" id="beDailyOrdersSub">Includes previous carry-over</div>
               </div>
               <div class="be-stat-card">
                 <div class="be-stat-lbl">TODAY'S REVENUE</div>
@@ -770,47 +770,6 @@
               </div>
             </div>
 
-            <!-- Aggregator Direct Order Profit Recovery Simulator -->
-            <div style="margin-top:20px; padding:18px 20px; background:linear-gradient(135deg, rgba(99,102,241,0.06), rgba(16,185,129,0.05)); border:1px solid rgba(99,102,241,0.18); border-radius:var(--r-lg);">
-              <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; margin-bottom:14px;">
-                <div>
-                  <div style="display:flex; align-items:center; gap:8px;">
-                    <span style="font-size:1.1rem;">💎</span>
-                    <strong style="font-size:0.92rem; color:var(--text-head);">Aggregator Profit Recovery Simulator (Direct WhatsApp / Counter)</strong>
-                    <span class="badge" style="background:rgba(16,185,129,0.15); color:#059669; font-size:0.7rem; font-weight:700;">Zero Commission ROI</span>
-                  </div>
-                  <div style="font-size:0.75rem; color:var(--text-muted); margin-top:2px;">
-                    Simulate how much pure bottom-line profit you retain by converting online aggregator orders (avg ~22% commission) into direct customer orders.
-                  </div>
-                </div>
-                <div style="display:flex; align-items:center; gap:10px;">
-                  <span style="font-size:0.8rem; font-weight:700; color:var(--text-muted);">Conversion Target:</span>
-                  <span id="simShiftVal" style="font-size:1.05rem; font-weight:800; color:var(--brand); min-width:44px; text-align:right;">25%</span>
-                </div>
-              </div>
-
-              <div style="display:grid; grid-template-columns: 1fr auto; gap:20px; align-items:center;">
-                <div>
-                  <input type="range" id="simShiftRate" class="sim-slider" min="5" max="60" value="25" step="5" oninput="AnalyticsPage.updateSavingsSimulator()">
-                  <div style="display:flex; justify-content:space-between; font-size:0.7rem; color:var(--text-muted); margin-top:6px; font-weight:600;">
-                    <span>5% Modest Shift</span>
-                    <span>25% WhatsApp & QR Target</span>
-                    <span>50% Direct Ordering Campaign</span>
-                  </div>
-                </div>
-
-                <div style="display:flex; gap:16px; flex-wrap:wrap;">
-                  <div style="background:var(--bg-app); border:1px solid var(--border); border-radius:var(--r-md); padding:10px 16px; text-align:right;">
-                    <div style="font-size:0.68rem; font-weight:700; color:var(--text-muted); text-transform:uppercase;">Monthly Profit Retained</div>
-                    <div style="font-size:1.15rem; font-weight:800; color:#10b981;" id="simMonthlySaved">₹ 0</div>
-                  </div>
-                  <div style="background:var(--bg-app); border:1px solid var(--border); border-radius:var(--r-md); padding:10px 16px; text-align:right;">
-                    <div style="font-size:0.68rem; font-weight:700; color:var(--text-muted); text-transform:uppercase;">Annualized Extra Cashflow</div>
-                    <div style="font-size:1.15rem; font-weight:800; color:var(--brand);" id="simAnnualSaved">₹ 0 / yr</div>
-                  </div>
-                </div>
-              </div>
-            </div>
           </div>
         </section>
 

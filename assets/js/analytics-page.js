@@ -32,10 +32,48 @@ const AnalyticsPage = {
       this.setupWelcomeDate();
       this.setupCustomRangeDefaults();
       this.setupModalDates();
+      this.bindReactiveListeners();
       this.loadAll();
     } catch (err) {
       console.error('AnalyticsPage init error:', err);
     }
+  },
+
+  bindReactiveListeners: function() {
+    if (this._reactiveBound) return;
+    this._reactiveBound = true;
+
+    let refreshTimer = null;
+    const scheduleRefresh = () => {
+      clearTimeout(refreshTimer);
+      refreshTimer = setTimeout(() => {
+        try { this.loadAll(); } catch (e) { console.error('Analytics refresh error:', e); }
+      }, 120);
+    };
+
+    window.addEventListener('storage', (e) => {
+      if (['bd_transactions', 'bd_budgets', 'bd_bills', 'bd_vendors', 'bd_be_rent', 'bd_be_staff', 'bd_be_utilities', 'bd_be_other'].includes(e.key)) {
+        scheduleRefresh();
+      }
+    });
+
+    window.addEventListener('transactionsUpdated', scheduleRefresh);
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        document.querySelectorAll('.modal-overlay.open, .modal-overlay.show').forEach(m => {
+          if (typeof closeModal === 'function') closeModal(m.id);
+          else m.classList.remove('open', 'show');
+        });
+      }
+      if (e.altKey && !e.ctrlKey && !e.metaKey) {
+        const routes = { '1': 'index.html', '2': 'transaction.html', '3': 'analytics.html', '4': 'expiry.html' };
+        if (routes[e.key]) {
+          e.preventDefault();
+          window.location.href = routes[e.key];
+        }
+      }
+    });
   },
 
   setupWelcomeDate: function() {
@@ -228,10 +266,11 @@ const AnalyticsPage = {
     }
 
     if (period === 'custom') {
-      const start = this.customStart || todayStr;
-      const end = this.customEnd || todayStr;
-      const sDate = new Date(start);
-      const eDate = new Date(end);
+      let start = this.customStart || todayStr;
+      let end = this.customEnd || todayStr;
+      if (start > end) { const tmp = start; start = end; end = tmp; }
+      const sDate = new Date(start + 'T00:00:00');
+      const eDate = new Date(end + 'T00:00:00');
       const diffMs = eDate.getTime() - sDate.getTime();
       const diffDays = Math.max(1, Math.round(diffMs / (1000 * 60 * 60 * 24)) + 1);
 
@@ -757,34 +796,73 @@ const AnalyticsPage = {
     const now = (typeof getISTDateObject === 'function') ? getISTDateObject() : new Date();
     const daysInMonth = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
     const curDayNum = now.getDate();
-    const dailyTarget = Math.round(totalMonthlyOverhead / daysInMonth);
+    const baseDailyTarget = Math.round(totalMonthlyOverhead / daysInMonth);
 
-    // Today's revenue
+    // Today's revenue & current month transactions
     const todayStr = (typeof today === 'function') ? today() : new Date().toISOString().substring(0, 10);
     const todayTxns = allTxns.filter(t => t.type === 'income' && t.date === todayStr);
     const todayRevenue = todayTxns.reduce((sum, t) => sum + (parseFloat(t.amount) || 0), 0);
-    const todaySurplus = todayRevenue - dailyTarget;
 
-    // Current month revenue & expenses
     const curMonthTxns = allTxns.filter(t => t.date && (typeof isThisMonth === 'function' ? isThisMonth(t.date) : true));
     const curMonthTotals = calcTotals(curMonthTxns);
     const curMonthRevenue = curMonthTotals.income;
     const curMonthProfit = curMonthTotals.profit;
     const monthCoveragePct = totalMonthlyOverhead > 0 ? Math.round((curMonthRevenue / totalMonthlyOverhead) * 100) : 100;
 
-    // DOM updates
-    const dtEl = document.getElementById('beDailyTarget');
-    if (dtEl) dtEl.textContent = inr(dailyTarget);
+    // Carry-forward delta from earlier days in this month (Day 1 .. yesterday)
+    // Shortfall (>0) adds to today's target; Surplus (<0) reduces today's target
+    const priorDays = Math.max(0, curDayNum - 1);
+    const priorMonthRevenue = curMonthTxns
+      .filter(t => t.type === 'income' && t.date < todayStr)
+      .reduce((sum, t) => sum + (parseFloat(t.amount) || 0), 0);
 
-    // Break-even target bills at average ticket
-    const allIncomeTxns = allTxns.filter(t => t.type === 'income');
-    const totalIncomeAll = allIncomeTxns.reduce((sum, t) => sum + (parseFloat(t.amount) || 0), 0);
-    const avgTicket = allIncomeTxns.length > 0 ? (totalIncomeAll / allIncomeTxns.length) : 320;
-    const targetBills = dailyTarget > 0 ? Math.ceil(dailyTarget / Math.max(50, avgTicket)) : 0;
+    let carryOverDelta = 0;
+    let dailyTarget = baseDailyTarget;
+    if (priorMonthRevenue >= totalMonthlyOverhead) {
+      dailyTarget = 0;
+      carryOverDelta = -baseDailyTarget;
+    } else if (priorDays > 0) {
+      const rawDelta = Math.round((baseDailyTarget * priorDays) - priorMonthRevenue);
+      const remainingMonthlyOverhead = Math.max(0, Math.round(totalMonthlyOverhead - priorMonthRevenue));
+      dailyTarget = Math.max(0, Math.min(remainingMonthlyOverhead, baseDailyTarget + rawDelta));
+      carryOverDelta = dailyTarget - baseDailyTarget;
+    }
+
+    const todaySurplus = todayRevenue - dailyTarget;
+
+    // DOM updates
+    // Card 1: Fixed Daily Break-Even Target
+    const dtEl = document.getElementById('beDailyTarget');
+    if (dtEl) dtEl.textContent = inr(baseDailyTarget);
+
+    const dtSubEl = document.getElementById('beDailyTargetSub');
+    if (dtSubEl) {
+      dtSubEl.textContent = `Fixed daily (${inrShort(totalMonthlyOverhead)} / ${daysInMonth} days)`;
+      dtSubEl.style.color = '';
+    }
+
+    // Card 2: Today's Adjusted Target (Fixed Daily + Previous Shortfall / - Previous Surplus)
     const dtoEl = document.getElementById('beDailyTargetOrders');
-    if (dtoEl) dtoEl.textContent = `${targetBills} Bills`;
+    if (dtoEl) {
+      dtoEl.textContent = inr(dailyTarget);
+      dtoEl.style.color = carryOverDelta > 0 ? 'var(--expense)' : (carryOverDelta < 0 || dailyTarget === 0 ? 'var(--income)' : 'var(--brand)');
+    }
     const dtoSub = document.getElementById('beDailyOrdersSub');
-    if (dtoSub) dtoSub.textContent = `@ ~₹${Math.round(avgTicket)} avg ticket`;
+    if (dtoSub) {
+      if (dailyTarget === 0) {
+        dtoSub.textContent = 'Monthly overhead 100% covered! 🎉';
+        dtoSub.style.color = 'var(--income)';
+      } else if (carryOverDelta > 0) {
+        dtoSub.textContent = `+${inrShort(carryOverDelta)} prev shortfall added`;
+        dtoSub.style.color = 'var(--expense)';
+      } else if (carryOverDelta < 0) {
+        dtoSub.textContent = `−${inrShort(Math.abs(carryOverDelta))} prev surplus credit`;
+        dtoSub.style.color = 'var(--income)';
+      } else {
+        dtoSub.textContent = 'On track (no carry-over)';
+        dtoSub.style.color = '';
+      }
+    }
 
     const trEl = document.getElementById('beTodayRevenue');
     if (trEl) trEl.textContent = inr(todayRevenue);
@@ -812,7 +890,10 @@ const AnalyticsPage = {
     if (moEl) moEl.textContent = inr(totalMonthlyOverhead);
 
     const obEl = document.getElementById('beOverheadBreakdown');
-    if (obEl) obEl.textContent = `Rent: ${inrShort(rent)} · Staff: ${inrShort(staff)} · Util: ${inrShort(utilities)}`;
+    if (obEl) {
+      const otherPart = other > 0 ? ` · Other: ${inrShort(other)}` : '';
+      obEl.textContent = `Rent: ${inrShort(rent)} · Staff: ${inrShort(staff)} · Util: ${inrShort(utilities)}${otherPart}`;
+    }
 
     // Pacing progress
     const pacingPct = dailyTarget > 0 ? Math.round((todayRevenue / dailyTarget) * 100) : 100;
@@ -871,8 +952,8 @@ const AnalyticsPage = {
 
     const rwEl = document.getElementById('beRunwayCushion');
     if (rwEl) {
-      if (curMonthProfit > 0 && dailyTarget > 0) {
-        const cushionDays = Math.round(curMonthProfit / dailyTarget);
+      if (curMonthProfit > 0 && baseDailyTarget > 0) {
+        const cushionDays = Math.round(curMonthProfit / baseDailyTarget);
         rwEl.textContent = `🛡️ Profit Runway: ${cushionDays} days overhead covered`;
         rwEl.style.color = 'var(--income)';
       } else {
@@ -998,7 +1079,10 @@ const AnalyticsPage = {
 
   onCategorySearch: function(val) {
     this.categorySearch = (val || '').toLowerCase().trim();
-    this.renderCategoryMatrixTable();
+    clearTimeout(this._catSearchTimer);
+    this._catSearchTimer = setTimeout(() => {
+      this.renderCategoryMatrixTable();
+    }, 150);
   },
 
   loadCategoryMatrix: function(filtered) {
@@ -1080,10 +1164,11 @@ const AnalyticsPage = {
       const isInc = item.type === 'income';
       const color = isInc ? '#10b981' : '#f43f5e';
       const safeName = encodeURIComponent(item.name);
+      const dispName = (typeof escapeHtml === 'function') ? escapeHtml(item.name) : item.name;
       return `
-        <tr onclick="AnalyticsPage.openCategoryModal('${safeName}', '${item.type}')" title="Click to view detailed transactions for ${item.name}">
+        <tr onclick="AnalyticsPage.openCategoryModal('${safeName}', '${item.type}')" title="Click to view detailed transactions for ${dispName}">
           <td style="font-weight:700; color:var(--text-head); display:flex; align-items:center; gap:6px;">
-            <span>${item.name}</span>
+            <span>${dispName}</span>
             <span style="font-size:0.7rem; color:var(--text-muted); opacity:0.6;">🔍</span>
           </td>
           <td><span class="cat-type-badge ${isInc ? 'inc' : 'exp'}">${item.type}</span></td>
@@ -1157,7 +1242,7 @@ const AnalyticsPage = {
                 <div style="font-weight:700; font-size:0.84rem; color:var(--text-head);">${escapeHtml(party)}</div>
                 ${noteStr}
               </td>
-              <td style="vertical-align:top;"><span class="badge" style="font-size:0.7rem; text-transform:uppercase;">${t.mode || 'Cash'}</span></td>
+              <td style="vertical-align:top;"><span class="badge" style="font-size:0.7rem; text-transform:uppercase;">${(typeof escapeHtml === 'function') ? escapeHtml(t.mode || 'Cash') : (t.mode || 'Cash')}</span></td>
               <td style="text-align:right; font-weight:800; font-size:0.9rem; color:${amtColor}; white-space:nowrap; vertical-align:top;">
                 ${amtSign}${inr(t.amount)}
               </td>
@@ -1268,7 +1353,10 @@ const AnalyticsPage = {
      ========================================================================== */
   onDailyLedgerSearch: function(val) {
     this.dailySearch = (val || '').toLowerCase().trim();
-    this.renderDailyLedgerTable();
+    clearTimeout(this._dailySearchTimer);
+    this._dailySearchTimer = setTimeout(() => {
+      this.renderDailyLedgerTable();
+    }, 150);
   },
 
   loadDailyLedger: function(filtered) {

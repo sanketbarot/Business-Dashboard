@@ -3,7 +3,7 @@
    AI Toolcor Business Dashboard
    ============================================ */
 
-const CACHE_NAME = 'bd-cache-v5.2';
+const CACHE_NAME = 'bd-cache-v5.3';
 const ASSETS = [
   './',
   './index.html',

@@ -2302,8 +2302,8 @@ window.getFormattedOptionHtml = function (text, size = 14) {
 };
 
 function initializeCustomDropdowns() {
-  // Clean up any stray custom-select wrappers accidentally attached to chart/filter selects
-  document.querySelectorAll('select.chart-sel, select.bgt-sort-select, select.an-filter-select').forEach(sel => {
+  // Clean up any stray custom-select wrappers accidentally attached to chart/sort selects
+  document.querySelectorAll('select.chart-sel, select.bgt-sort-select').forEach(sel => {
     sel.removeAttribute('data-custom-select');
     sel.style.opacity = '';
     sel.style.position = '';
@@ -2333,8 +2333,8 @@ function initializeCustomDropdowns() {
 
   const selects = document.querySelectorAll('select');
   selects.forEach(select => {
-    // Only wrap form modal inputs, never chart/header filter selects, nor iMode/eMode
-    if (select.classList.contains('chart-sel') || select.classList.contains('bgt-sort-select') || select.classList.contains('an-filter-select') || select.id === 'iMode' || select.id === 'eMode' || select.hasAttribute('data-no-custom-select') || select.style.display === 'none') {
+    // Only wrap form modal inputs and analytics period filter, never chart/sort selects, nor iMode/eMode
+    if (select.classList.contains('chart-sel') || select.classList.contains('bgt-sort-select') || select.id === 'iMode' || select.id === 'eMode' || select.hasAttribute('data-no-custom-select') || select.style.display === 'none') {
       return;
     }
     if (select.getAttribute('data-custom-select') === 'true') return;
